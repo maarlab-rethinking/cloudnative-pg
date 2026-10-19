@@ -111,6 +111,7 @@ func buildTestEnvironment() *testingEnvironment {
 		Scheme:          scheme,
 		Recorder:        record.NewFakeRecorder(120),
 		DiscoveryClient: discoveryClient,
+		apiReader:       k8sClient,
 	}
 
 	poolerReconciler := &PoolerReconciler{

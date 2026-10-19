@@ -122,6 +122,45 @@ var _ = Describe("GetTerminatingInstancePVCName", func() {
 	})
 })
 
+var _ = Describe("IsPgDataPVCAvailable", func() {
+	const instanceName = "cluster-pgdata-pvc-1"
+
+	pvc := func(name string, terminating bool) corev1.PersistentVolumeClaim {
+		p := corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: name}}
+		if terminating {
+			p.DeletionTimestamp = ptr.To(metav1.Now())
+		}
+		return p
+	}
+
+	It("returns false for an empty list", func() {
+		Expect(IsPgDataPVCAvailable(instanceName, nil)).To(BeFalse())
+	})
+
+	It("returns true when the PGDATA PVC exists", func() {
+		pvcs := []corev1.PersistentVolumeClaim{pvc(instanceName, false)}
+		Expect(IsPgDataPVCAvailable(instanceName, pvcs)).To(BeTrue())
+	})
+
+	It("returns false when the PGDATA PVC is terminating", func() {
+		pvcs := []corev1.PersistentVolumeClaim{pvc(instanceName, true)}
+		Expect(IsPgDataPVCAvailable(instanceName, pvcs)).To(BeFalse())
+	})
+
+	It("returns false when only the other PVCs of the instance exist", func() {
+		pvcs := []corev1.PersistentVolumeClaim{
+			pvc(instanceName+"-wal", false),
+			pvc(instanceName+"-tbs-tbs1", false),
+		}
+		Expect(IsPgDataPVCAvailable(instanceName, pvcs)).To(BeFalse())
+	})
+
+	It("ignores the PGDATA PVC of a different instance", func() {
+		pvcs := []corev1.PersistentVolumeClaim{pvc("cluster-pgdata-pvc-2", false)}
+		Expect(IsPgDataPVCAvailable(instanceName, pvcs)).To(BeFalse())
+	})
+})
+
 var _ = Describe("instance with tablespace test", func() {
 	clusterName := "cluster-tbs-pvc-instance"
 	instanceName := clusterName + "-1"

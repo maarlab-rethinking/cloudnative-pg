@@ -49,6 +49,18 @@ If a standby Pod fails:
   created from a backup of the current primary.
 - Once ready, the Pod is re-added to the `-r` and `-ro` services.
 
+A standby Pod can also get stuck in `Pending` after losing its storage. This
+typically happens with node-local storage when a node is removed from the
+Kubernetes cluster: the Pod is recreated on a PVC bound to the departed node,
+and that PVC is then deleted, either manually or by a cleanup controller.
+When a Pod cannot be scheduled and its `PGDATA` PVC no longer exists, the
+operator deletes the Pod together with any remaining PVC of the instance, and
+creates a new standby from the current primary. The current primary and the
+designated target primary are never deleted this way. If only a WAL or a
+tablespace PVC is missing, the operator does not act on its own: use the
+`alpha.cnpg.io/unrecoverable` annotation described in
+["Labels and annotations"](labels_annotations.md) to recreate the instance.
+
 ## Manual Intervention
 
 For failure scenarios not covered by automated recovery, manual intervention

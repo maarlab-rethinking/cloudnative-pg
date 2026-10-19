@@ -103,6 +103,11 @@ type ClusterReconciler struct {
 	Plugins            repository.Interface
 	OperatorClientCert *tls.Certificate
 
+	// apiReader reads straight from the API server, bypassing the informer
+	// cache. Use it only to confirm what the cache reports before an action
+	// that would be unsafe to take on stale data.
+	apiReader client.Reader
+
 	drainTaints    []string
 	rolloutManager *rolloutManager.Manager
 	admission      *guard.Admission[*apiv1.Cluster]
@@ -125,6 +130,7 @@ func NewClusterReconciler(
 		Recorder:           mgr.GetEventRecorderFor("cloudnative-pg"), //nolint:staticcheck
 		Plugins:            plugins,
 		OperatorClientCert: operatorClientCert,
+		apiReader:          mgr.GetAPIReader(),
 		rolloutManager: rolloutManager.New(
 			configuration.Current.GetClustersRolloutDelay(),
 			configuration.Current.GetInstancesRolloutDelay(),
@@ -1145,6 +1151,15 @@ func (r *ClusterReconciler) processUnschedulableInstances(
 
 		if !utils.IsPodUnschedulable(pod) {
 			continue
+		}
+
+		// Checked before the rollout below: recreating the Pod would not help
+		// an instance whose storage is gone, as the new Pod would reference
+		// the same missing PVC and stay Pending.
+		if result, err := r.deleteInstanceWithMissingPgDataPVC(ctx, cluster, resources, pod); err != nil {
+			return nil, err
+		} else if result != nil {
+			return result, nil
 		}
 
 		if podRollout := isPodNeedingRollout(ctx, pod, cluster); podRollout.required {

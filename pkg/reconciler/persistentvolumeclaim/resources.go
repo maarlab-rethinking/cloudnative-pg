@@ -135,6 +135,20 @@ func getNamesFromPVCList(pvcs []corev1.PersistentVolumeClaim) []string {
 	return pvcNames
 }
 
+// IsPgDataPVCAvailable reports whether the PGDATA PVC of the given instance
+// is present in pvcs and is not being deleted. When pvcs comes from the
+// informer cache it may lag behind the API server, so a caller that acts on
+// a negative answer should confirm it with an uncached read first.
+func IsPgDataPVCAvailable(instanceName string, pvcs []corev1.PersistentVolumeClaim) bool {
+	pgDataPVCName := NewPgDataCalculator().GetName(instanceName)
+	for i := range pvcs {
+		if pvcs[i].Name == pgDataPVCName {
+			return pvcs[i].DeletionTimestamp == nil
+		}
+	}
+	return false
+}
+
 // InstanceHasMissingMounts returns true if the instance has expected PVCs that are not mounted
 func InstanceHasMissingMounts(cluster *apiv1.Cluster, instance *corev1.Pod) bool {
 	for _, pvcName := range GetExpectedInstancePVCNamesFromCluster(cluster, instance.Name) {
