@@ -66,7 +66,9 @@ jobs:
     permissions:
       actions: write
     name: smoke test release-* branches when it's a scheduled run
-    if: github.event_name == 'schedule'
+    # Fork-specific: the branches below only exist in the upstream repository.
+    # The scheduled run still covers the default branch.
+    if: github.event_name == 'schedule' && github.repository_owner == 'cloudnative-pg'
     strategy:
       fail-fast: false
       matrix:
