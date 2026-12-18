@@ -33,7 +33,9 @@ jobs:
       -
         name: Check if the tag applies to the API repository
         id: api_tag
-        if: steps.create_tag.outputs.tag != ''
+        # Fork-specific: only the upstream repository can ask the API
+        # repository to tag itself
+        if: steps.create_tag.outputs.tag != '' && github.repository_owner == 'cloudnative-pg'
         env:
           TAG: ${{ steps.create_tag.outputs.tag }}
         run: |
