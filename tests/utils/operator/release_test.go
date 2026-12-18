@@ -91,12 +91,39 @@ var _ = Describe("Most recent tag", func() {
 		tag, err := GetMostRecentReleaseTag(releasesDir)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(tag).To(Not(BeEmpty()))
-		if strings.Contains(versions.Version, "-rc") {
-			// an RC release should not count as the most recent release
+		if strings.Contains(versions.Version, "-") {
+			// an RC release, or any other suffixed version, should not count
+			// as the most recent release
 			Expect(tag).NotTo(BeEquivalentTo(versions.Version))
 		} else {
 			Expect(tag).To(BeEquivalentTo(versions.Version))
 		}
+	})
+})
+
+var _ = Describe("Available releases", func() {
+	It("leaves out the manifests whose name carries no plain version", func() {
+		tmpDir := GinkgoT().TempDir()
+		for _, file := range []string{
+			"cnpg-1.29.1.yaml",
+			"cnpg-1.30.0.yaml",
+			"cnpg-1.30.0-fork1.yaml",
+			"cnpg-1.30.0-rc1.yaml",
+		} {
+			f, err := os.Create(filepath.Clean(filepath.Join(tmpDir, file)))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(f.Close()).ToNot(HaveOccurred())
+		}
+
+		releases, err := GetAvailableReleases(tmpDir)
+		Expect(err).ToNot(HaveOccurred())
+
+		names := make([]string, 0, len(releases))
+		for _, release := range releases {
+			Expect(release).ToNot(BeNil())
+			names = append(names, release.String())
+		}
+		Expect(names).To(Equal([]string{"1.30.0", "1.29.1"}))
 	})
 })
 

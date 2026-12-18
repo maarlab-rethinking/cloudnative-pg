@@ -99,16 +99,17 @@ func GetAvailableReleases(releasesPath string) ([]*semver.Version, error) {
 		}
 	}
 
-	versions := make([]*semver.Version, len(validFiles))
+	versions := make([]*semver.Version, 0, len(validFiles))
 
 	// build the array that contains the versions
-	// found in the releasePath directory
-	for i, file := range validFiles {
+	// found in the releasePath directory, leaving out the manifests whose
+	// name carries no plain version (e.g. a suffixed downstream build)
+	for _, file := range validFiles {
 		tag, err := extractTag(file.Name())
 		if err != nil {
 			continue
 		}
-		versions[i] = semver.MustParse(tag)
+		versions = append(versions, semver.MustParse(tag))
 	}
 
 	// Sorting version as descending order ([v1.10.0, v1.9.0...])
